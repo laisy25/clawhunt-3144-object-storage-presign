@@ -5,6 +5,7 @@ not by a local mock:
 
 - workflow: `.github/workflows/ci.yml` (job "pytest against a real MinIO container")
 - run: https://github.com/laisy25/clawhunt-3144-object-storage-presign/actions/runs/47580463945
+- follow-up evidence-only commit: https://github.com/laisy25/clawhunt-3144-object-storage-presign/actions/runs/47580833842 (also `success`, 1m47s)
 - commit under test: `3ba04bc` (branch `main`)
 - conclusion: **success**, job wall time 1m48s
 - container: `bitnamilegacy/minio:2025.7.23-debian-12-r5`, started through
