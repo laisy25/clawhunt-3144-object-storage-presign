@@ -203,7 +203,7 @@ def client(settings):
     return s3_client(
         settings.endpoint,
         settings.credentials.access_key_id,
-        settings.credentials.access_key_secret,
+        settings.credentials.secret_access_key,
     )
 
 
