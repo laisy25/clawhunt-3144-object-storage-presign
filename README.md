@@ -140,8 +140,9 @@ python -m pytest
 
 ## 7. 日志与脱敏
 
-签名链接本身就是凭证，所以工具库只记录 `bucket`、`key`、`expires`（上传额外记 `max_bytes`、
-`content_type`），从不记录 URL。第二道防线是 `redaction.install_log_redaction()`：给
+签名链接本身就是凭证，所以工具库的日志字段严格固定为 `bucket`、`key`、`expires`——上传与下载两个方向一致，
+不记 `max_bytes`、`content_type`，更不记 URL。跨 org 拒绝的告警也只带 `key`：key 的第一段就是所属 org，
+审计时看 key 即可对齐双方，不需要额外字段。第二道防线是 `redaction.install_log_redaction()`：给
 `app.core.storage` 与 `app.api.storage` 两个 logger 装上 `RedactingFilter`，把 `X-Amz-Signature=…`、
 `X-Amz-Credential=…`、`X-Amz-Security-Token=…` 整段（连字段名一起）替换为 `[redacted]`。
 验收要求"日志里搜不到 `Signature` / `X-Amz-Signature` 字段"，所以过滤器是删掉整段而不是掩码数值——只掩码

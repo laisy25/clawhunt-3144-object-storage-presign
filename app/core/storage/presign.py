@@ -11,7 +11,7 @@ Rules enforced here (not by the caller):
 ``expires``           60 - 3600 seconds, anything else raises ``ValueError``
 ``content_type``      4-entry allow-list (jpeg/png/pdf/xlsx)
 ``key``               ``{org}/{site}/{prefix}/{yyyy}/{mm}/{uuid}.{ext}``
-logging               bucket, key, expires only - never a URL or signature
+logging               bucket, key, expires only - never a URL, never a signature
 ====================  =====================================================
 
 The upload side returns two links on purpose. The plain presigned ``PUT`` is
@@ -313,7 +313,8 @@ def presign_put(
         raise StorageError("could not presign the upload link") from exc
 
     issued_at = now or datetime.now(timezone.utc)
-    _log_presign("put", bucket_name, key, ttl, max_bytes=size_limit, content_type=canonical_type)
+    # Strict log contract: bucket, key, expires - nothing else, for both directions.
+    _log_presign("put", bucket_name, key, ttl)
     return PresignedUpload(
         url=url,
         method="PUT",

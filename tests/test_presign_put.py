@@ -92,10 +92,13 @@ def test_post_policy_upload_works(settings, bucket, client, http) -> None:
     assert client.get_object(Bucket=bucket, Key=key)["Body"].read() == b"%PDF-1.4 fictional sop"
 
 
-def test_presign_put_logs_carry_no_signature(settings, caplog) -> None:
+def test_presign_put_logs_carry_only_bucket_key_expires(settings, caplog) -> None:
     with caplog.at_level(logging.INFO, logger="app.core.storage"):
         presign_put(settings.bucket, KEY, "image/png", 2048, expires=300, settings=settings)
     text = "\n".join(record.getMessage() + str(record.__dict__) for record in caplog.records)
     assert "Signature" not in text
     assert TEST_SECRET not in text
-    assert "max_bytes" in text
+    assert settings.bucket in text and KEY in text
+    # the log contract is exactly bucket / key / expires, nothing else
+    assert "max_bytes" not in text
+    assert "content_type" not in text

@@ -2,13 +2,13 @@
 # command: python -m pytest
 # cwd: C:\Users\36315\Documents\deepseek-harness\default-workspace\deliveries\clawhunt-3144
 # python: 3.14.0 on Windows-11-10.0.26300-SP0
-# run at: 2026-12-06 07:08:40 中国标准时间
+# run at: 2026-12-06 07:17:50 中国标准时间
 # exit code: 0
 # note: the six minio-marked cases skip locally (no Docker on this host);
 #       they run and pass against the MinIO container in evidence/ci-minio-run.md
 ============================= test session starts =============================
 platform win32 -- Python 3.14.0, pytest-9.2.0, pluggy-1.7.0
-Using --randomly-seed=1145388529
+Using --randomly-seed=1729442800
 rootdir: C:\Users\36315\Documents\deepseek-harness\default-workspace\deliveries\clawhunt-3144
 configfile: pytest.ini
 testpaths: tests
@@ -16,14 +16,14 @@ plugins: anyio-4.15.1, hypothesis-6.170.28, asyncio-1.5.0, cov-7.1.0, randomly-5
 asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
 collected 162 items
 
-tests\test_config_env.py ............                                    [  7%]
-tests\test_presign_put.py ........................                       [ 22%]
-tests\test_log_redaction.py ........                                     [ 27%]
-tests\test_presign_get.py ...............................                [ 46%]
-tests\test_api_upload_url.py ..................                          [ 57%]
-tests\test_minio_server_enforcement.py sssss                             [ 60%]
-tests\test_keys.py .................................................     [ 90%]
-tests\test_api_download_url.py ...............                           [100%]
+tests\test_minio_server_enforcement.py sssss                             [  3%]
+tests\test_config_env.py ............                                    [ 10%]
+tests\test_log_redaction.py ........                                     [ 15%]
+tests\test_keys.py .................................................     [ 45%]
+tests\test_api_download_url.py ...............                           [ 54%]
+tests\test_presign_put.py ........................                       [ 69%]
+tests\test_api_upload_url.py ..................                          [ 80%]
+tests\test_presign_get.py ...............................                [100%]
 
 ============================== warnings summary ===============================
 tests/test_log_redaction.py::test_api_logs_are_free_of_signature_material
@@ -33,8 +33,8 @@ tests/test_log_redaction.py::test_api_logs_are_free_of_signature_material
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
 =========================== short test summary info ===========================
 SKIPPED [1] tests\test_minio_server_enforcement.py:64: server-side presigned enforcement needs a real MinIO endpoint (S3_TEST_ENDPOINT)
-SKIPPED [1] tests\test_minio_server_enforcement.py:85: server-side presigned enforcement needs a real MinIO endpoint (S3_TEST_ENDPOINT)
-SKIPPED [1] tests\test_minio_server_enforcement.py:41: server-side presigned enforcement needs a real MinIO endpoint (S3_TEST_ENDPOINT)
-SKIPPED [1] tests\test_minio_server_enforcement.py:50: server-side presigned enforcement needs a real MinIO endpoint (S3_TEST_ENDPOINT)
 SKIPPED [1] tests\test_minio_server_enforcement.py:73: server-side presigned enforcement needs a real MinIO endpoint (S3_TEST_ENDPOINT)
-================== 157 passed, 5 skipped, 1 warning in 3.65s ==================
+SKIPPED [1] tests\test_minio_server_enforcement.py:41: server-side presigned enforcement needs a real MinIO endpoint (S3_TEST_ENDPOINT)
+SKIPPED [1] tests\test_minio_server_enforcement.py:85: server-side presigned enforcement needs a real MinIO endpoint (S3_TEST_ENDPOINT)
+SKIPPED [1] tests\test_minio_server_enforcement.py:50: server-side presigned enforcement needs a real MinIO endpoint (S3_TEST_ENDPOINT)
+================== 157 passed, 5 skipped, 1 warning in 3.45s ==================

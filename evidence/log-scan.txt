@@ -1,9 +1,9 @@
 # task 3144 - acceptance criterion 3: no Signature / X-Amz-Signature in the test log
-# scanned at: 2026-12-06 07:08:40 中国标准时间
+# scanned at: 2026-12-06 07:17:50 中国标准时间
 # pattern: 'Signature' and 'X-Amz-Signature' (case sensitive, plain text)
 
 ## tests.txt (40 lines): matches=0
 # none
 
-## log-transcript.txt (70 lines): matches=0
+## log-transcript.txt (63 lines): matches=0
 # none

@@ -94,10 +94,9 @@ def get_storage_client(request: Request) -> Any:
 
 
 def _forbid_foreign_key(user: CurrentUser, key: str, action: str) -> None:
-    logger.warning(
-        "storage." + action + ".org_mismatch",
-        extra={"org_id": user.org_id, "key_org": key.split("/", 1)[0], "key": key},
-    )
+    # Log contract stays bucket/key/expires: the key's first segment already is
+    # the owning org, so the audit trail needs no extra field.
+    logger.warning("storage." + action + ".org_mismatch", extra={"key": key})
     raise HTTPException(
         status_code=403,
         detail={"code": "org_scope_violation", "message": "key does not belong to the current org"},
@@ -136,13 +135,10 @@ def create_upload_url(
     logger.info(
         "storage.upload_url.issued",
         extra={
-            "org_id": user.org_id,
-            "site_id": user.site_id,
-            "user_id": user.user_id,
             "bucket": upload.bucket,
             "key": upload.key,
             "expires": upload.expires_in,
-            "max_bytes": upload.max_bytes,
+            "org_id": user.org_id,
         },
     )
     return UploadUrlResponse(**upload.as_dict())
@@ -183,12 +179,10 @@ def create_download_url(
     logger.info(
         "storage.download_url.issued",
         extra={
-            "org_id": user.org_id,
-            "site_id": user.site_id,
-            "user_id": user.user_id,
             "bucket": link.bucket,
             "key": link.key,
             "expires": link.expires_in,
+            "org_id": user.org_id,
         },
     )
     return DownloadUrlResponse(
