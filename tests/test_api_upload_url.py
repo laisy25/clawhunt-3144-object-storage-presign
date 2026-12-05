@@ -109,7 +109,7 @@ def test_max_bytes_above_the_ceiling(api_client, headers_a) -> None:
     assert response.status_code == 422
 
 
-def test_uploaded_object_becomes_downloadable(api_client, headers_a, http) -> None:
+def test_uploaded_object_becomes_downloadable(api_client, headers_a, http, bucket) -> None:
     upload = api_client.post("/api/storage/upload-url", json=_payload(), headers=headers_a).json()
     put = http.put(upload["url"], data=b"%PDF-1.4 end to end", headers=upload["headers"], timeout=10)
     assert put.status_code == 200, put.text

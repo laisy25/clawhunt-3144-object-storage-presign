@@ -193,8 +193,18 @@ def settings(storage_env: str):
 
 
 @pytest.fixture(scope="session")
-def client(storage_env: str):
-    return s3_client(storage_env)
+def client(settings):
+    """An S3 client using the same credentials the service under test will sign with.
+
+    moto accepts any key pair; MinIO does not, so the credentials must come from
+    the OSS_* contract rather than from the probe pair used during startup.
+    """
+
+    return s3_client(
+        settings.endpoint,
+        settings.credentials.access_key_id,
+        settings.credentials.access_key_secret,
+    )
 
 
 @pytest.fixture(scope="session")
