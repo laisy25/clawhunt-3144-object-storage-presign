@@ -106,7 +106,15 @@ def is_real_minio(endpoint: str) -> bool:
     return response.status_code == 200
 
 
-def signed_url_backdated(endpoint: str, bucket: str, key: str, *, age_seconds: int, expires: int) -> str:
+def signed_url_backdated(
+    endpoint: str,
+    bucket: str,
+    key: str,
+    *,
+    age_seconds: int,
+    expires: int,
+    credentials: Credentials,
+) -> str:
     """Build a *cryptographically valid but already expired* presigned GET URL.
 
     Signing with ``X-Amz-Date`` in the past is exactly what a client that cached
@@ -114,7 +122,6 @@ def signed_url_backdated(endpoint: str, bucket: str, key: str, *, age_seconds: i
     to enforce the window instead of the test sleeping for a minute.
     """
 
-    credentials = Credentials(TEST_KEY_ID, TEST_SECRET)
     url = endpoint.rstrip("/") + "/" + bucket + "/" + key
     request = AWSRequest(method="GET", url=url)
     auth = SigV4QueryAuth(credentials, "s3", TEST_REGION, expires=expires)
@@ -162,15 +169,20 @@ def s3_endpoint() -> Iterator[str]:
 
 @pytest.fixture(scope="session")
 def storage_env(s3_endpoint: str) -> Iterator[str]:
-    """Export the OSS_* contract variables for the whole session."""
+    """Export the OSS_* contract variables for the whole session.
+
+    A value already present in the environment wins: CI points the suite at a
+    MinIO container with real credentials, and those must not be overwritten by
+    the throwaway pair used against moto.
+    """
 
     values = {
         "OSS_ENDPOINT": s3_endpoint,
-        "OSS_BUCKET": TEST_BUCKET,
-        "OSS_REGION": TEST_REGION,
-        "OSS_ACCESS_KEY_ID": TEST_KEY_ID,
-        "OSS_ACCESS_KEY_SECRET": TEST_SECRET,
-        "OSS_FORCE_PATH_STYLE": "true",
+        "OSS_BUCKET": os.environ.get("OSS_BUCKET") or TEST_BUCKET,
+        "OSS_REGION": os.environ.get("OSS_REGION") or TEST_REGION,
+        "OSS_ACCESS_KEY_ID": os.environ.get("OSS_ACCESS_KEY_ID") or TEST_KEY_ID,
+        "OSS_ACCESS_KEY_SECRET": os.environ.get("OSS_ACCESS_KEY_SECRET") or TEST_SECRET,
+        "OSS_FORCE_PATH_STYLE": os.environ.get("OSS_FORCE_PATH_STYLE") or "true",
     }
     previous = {name: os.environ.get(name) for name in values}
     for name, value in values.items():

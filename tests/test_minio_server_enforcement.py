@@ -17,6 +17,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 import pytest
+from botocore.credentials import Credentials
 
 from app.core.storage.keys import build_object_key
 from app.core.storage.presign import presign_get, presign_put
@@ -25,6 +26,12 @@ from tests.conftest import ORG_A, SITE_A, signed_url_backdated
 pytestmark = pytest.mark.minio
 
 BODY = b"%PDF-1.4 fictional member space contract"
+
+
+def credentials(settings) -> Credentials:
+    """The credentials the service signs with, so a backdated URL is genuinely valid."""
+
+    return Credentials(settings.credentials.access_key_id, settings.credentials.secret_access_key)
 
 
 @pytest.fixture
@@ -43,18 +50,32 @@ def test_fresh_presigned_url_still_works(minio_only, settings, bucket, object_ke
     assert response.content == BODY
 
 
-def test_expired_presigned_url_returns_403(minio_only, bucket, object_key, http) -> None:
+def test_expired_presigned_url_returns_403(minio_only, settings, bucket, object_key, http) -> None:
     """AC #2: a link whose window has passed is refused by the storage server."""
 
-    expired = signed_url_backdated(minio_only, bucket, object_key, age_seconds=600, expires=60)
+    expired = signed_url_backdated(
+        minio_only,
+        bucket,
+        object_key,
+        age_seconds=600,
+        expires=60,
+        credentials=credentials(settings),
+    )
     response = http.get(expired, timeout=10)
     assert response.status_code == 403, response.text
 
 
-def test_the_expired_403_is_about_time_not_signature(minio_only, bucket, object_key, http) -> None:
+def test_the_expired_403_is_about_time_not_signature(minio_only, settings, bucket, object_key, http) -> None:
     """A backdated signature that is still inside its window is accepted."""
 
-    still_valid = signed_url_backdated(minio_only, bucket, object_key, age_seconds=1, expires=120)
+    still_valid = signed_url_backdated(
+        minio_only,
+        bucket,
+        object_key,
+        age_seconds=1,
+        expires=120,
+        credentials=credentials(settings),
+    )
     assert http.get(still_valid, timeout=10).status_code == 200
 
 
