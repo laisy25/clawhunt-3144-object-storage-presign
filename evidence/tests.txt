@@ -1,0 +1,41 @@
+# task 3144 - S2-INFRA-007 object storage presigned URL toolkit
+# command: python -m pytest
+# cwd: C:\Users\36315\Documents\deepseek-harness\default-workspace\deliveries\clawhunt-3144
+# python: 3.14.0 on Windows-11-10.0.26300-SP0
+# run at: 2026-12-06 06:49:03 中国标准时间
+# exit code: 0
+# note: the six minio-marked cases skip locally (no Docker on this host);
+#       they run and pass against the MinIO container in evidence/ci-minio-run.md
+============================= test session starts =============================
+platform win32 -- Python 3.14.0, pytest-9.2.0, pluggy-1.7.0
+Using --randomly-seed=3950902229
+rootdir: C:\Users\36315\Documents\deepseek-harness\default-workspace\deliveries\clawhunt-3144
+configfile: pytest.ini
+testpaths: tests
+plugins: anyio-4.15.1, hypothesis-6.170.28, asyncio-1.5.0, cov-7.1.0, randomly-5.1.0, rerunfailures-16.7, xdist-3.8.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collected 163 items
+
+tests\test_api_download_url.py ...............                           [  9%]
+tests\test_keys.py .................................................     [ 39%]
+tests\test_api_upload_url.py ..................                          [ 50%]
+tests\test_minio_server_enforcement.py ssssss                            [ 53%]
+tests\test_log_redaction.py ........                                     [ 58%]
+tests\test_presign_get.py ...............................                [ 77%]
+tests\test_config_env.py ............                                    [ 85%]
+tests\test_presign_put.py ........................                       [100%]
+
+============================== warnings summary ===============================
+tests/test_api_download_url.py::test_missing_object_is_not_found
+  C:\Users\36315\AppData\Local\Programs\Python\Python314\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+SKIPPED [1] tests\test_minio_server_enforcement.py:61: server-side presigned enforcement needs a real MinIO endpoint (S3_TEST_ENDPOINT)
+SKIPPED [1] tests\test_minio_server_enforcement.py:37: server-side presigned enforcement needs a real MinIO endpoint (S3_TEST_ENDPOINT)
+SKIPPED [1] tests\test_minio_server_enforcement.py:46: server-side presigned enforcement needs a real MinIO endpoint (S3_TEST_ENDPOINT)
+SKIPPED [1] tests\test_minio_server_enforcement.py:70: server-side presigned enforcement needs a real MinIO endpoint (S3_TEST_ENDPOINT)
+SKIPPED [1] tests\test_minio_server_enforcement.py:82: server-side presigned enforcement needs a real MinIO endpoint (S3_TEST_ENDPOINT)
+SKIPPED [1] tests\test_minio_server_enforcement.py:54: server-side presigned enforcement needs a real MinIO endpoint (S3_TEST_ENDPOINT)
+================== 157 passed, 6 skipped, 1 warning in 3.78s ==================
