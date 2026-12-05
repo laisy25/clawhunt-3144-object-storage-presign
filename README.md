@@ -38,6 +38,7 @@ evidence/       本地与 CI 运行记录
 | `OSS_FORCE_PATH_STYLE` | 否 | 默认 `true`；专有云/MinIO 必须 true |
 | `OSS_CONNECT_TIMEOUT` | 否 | 连接超时秒，默认 3 |
 | `OSS_READ_TIMEOUT` | 否 | 读超时秒，默认 5 |
+| `S3_TEST_ENDPOINT` | 仅测试 | 测试专用：指向已启动的 S3/MinIO 端点，设置后 pytest 不再拉起 moto，直接打该端点（CI 指向 `http://127.0.0.1:9000`） |
 
 临时凭证三项只配一半会直接抛 `StorageConfigError`（`503 storage_not_configured`），避免"静默回落到
 长期凭证"这种线上最典型的 403 成因。`StorageCredentials` 的 `repr` 关闭了凭证字段，`as_log_fields()`
