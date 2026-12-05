@@ -32,6 +32,7 @@ from botocore.auth import SigV4QueryAuth
 from botocore.awsrequest import AWSRequest
 from botocore.config import Config
 from botocore.credentials import Credentials
+from botocore.exceptions import ClientError
 
 TEST_BUCKET = "member-space-test"
 TEST_KEY_ID = "test-key-id-not-a-secret"
@@ -78,6 +79,11 @@ def wait_for_endpoint(endpoint: str, timeout: float = 60.0) -> None:
     while time.time() < deadline:
         try:
             s3_client(endpoint).list_buckets()
+            return
+        except ClientError:
+            # The server answered. It may not know the probe credentials
+            # (MinIO rejects unknown keys with InvalidAccessKeyId), which still
+            # proves the endpoint is up; the real credentials come from OSS_*.
             return
         except Exception as exc:  # noqa: BLE001 - polling
             last = exc
