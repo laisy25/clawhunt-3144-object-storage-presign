@@ -148,6 +148,16 @@ python -m pytest
 
 ## 8. 验收对照
 
+`evidence/` 里是本单的运行记录：
+
+| 文件 | 内容 |
+| --- | --- |
+| `evidence/tests.txt` | 本地 `python -m pytest` 全量输出（157 passed / 5 skipped，跳过项为需要真 MinIO 的用例） |
+| `evidence/log-scan.txt` | 对测试日志与日志转写做 `Signature` / `X-Amz-Signature` 文本扫描，命中 0 |
+| `evidence/log-transcript.txt` | 一次上传+下载+越权请求中两条 storage logger 的全部字段 |
+| `evidence/ci-minio-run.md` | GitHub Actions 运行链接、MinIO 容器版本、162 passed 汇总 |
+| `evidence/minio-banner.txt` | 从 CI 容器日志抓取的 MinIO 启动横幅 |
+
 | 验收 | 用例 |
 | --- | --- |
 | 有效期越界 | `tests/test_presign_get.py::test_expires_out_of_range_raises_value_error`、`tests/test_api_upload_url.py::test_expiry_window_is_enforced_at_the_edge` |

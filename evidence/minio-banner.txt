@@ -1,0 +1,10 @@
+# MinIO server banner, captured from the CI run (docker compose logs minio)
+# run: https://github.com/laisy25/clawhunt-3144-object-storage-presign/actions/runs/47580463945
+
+2026-12-05T23:05:21.9648009Z minio-1 | INFO: Formatting 1st pool, 1 set(s), 1 drives per set.
+2026-12-05T23:05:21.9648519Z minio-1 | INFO: WARNING: Host local has more than 0 drives of set. A host failure will result in data becoming unavailable.
+2026-12-05T23:05:21.9649249Z minio-1 | MinIO Object Storage Server
+2026-12-05T23:05:21.9649889Z minio-1 | License: GNU AGPLv3 - https://www.gnu.org/licenses/agpl-3.0.html
+2026-12-05T23:05:21.9650295Z minio-1 | Version: DEVELOPMENT.2025-07-23T15-54-02Z (go1.24.6 linux/amd64)
+2026-12-05T23:05:21.9650991Z minio-1 | API: http://172.18.0.2:9000  http://127.0.0.1:9000 
+2026-12-05T23:05:21.9652451Z minio-1 | WARN: Detected default credentials 'minioadmin:minioadmin', we recommend that you change these values with 'MINIO_ROOT_USER' and 'MINIO_ROOT_PASSWORD' environment variables
