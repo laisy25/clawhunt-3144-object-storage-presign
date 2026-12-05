@@ -132,6 +132,11 @@ python -m pytest
 有效期，也不校验 POST 策略的大小条件，这三条只有真 MinIO 能证明。CI（`.github/workflows/ci.yml`）
 用 `docker compose` 起 MinIO 后跑全套，本地跑出的 `skipped` 在 CI 里都是 `passed`。
 
+镜像用 `bitnamilegacy/minio:2025.7.23-debian-12-r5`：上游 `minio/minio` 的 Docker Hub 仓库与
+`dl.min.io` 的社区二进制在 2025 年已下架（拉取报 `repository does not exist`），Bitnami 这个 tag 里
+仍是官方 MinIO 服务端二进制；CI 把 `docker compose logs` 的启动横幅写进 `evidence/minio-banner.txt`，
+可核对 `MinIO Object Storage Server` 字样与版本。
+
 ## 7. 日志与脱敏
 
 签名链接本身就是凭证，所以工具库只记录 `bucket`、`key`、`expires`（上传额外记 `max_bytes`、

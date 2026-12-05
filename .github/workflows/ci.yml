@@ -46,6 +46,11 @@ jobs:
           docker compose -f docker-compose.test.yml logs minio
           exit 1
 
+      - name: Record which MinIO build is under test
+        run: |
+          docker compose -f docker-compose.test.yml logs minio | tee evidence/minio-banner.txt
+          grep -i -m 3 "minio" evidence/minio-banner.txt || true
+
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
