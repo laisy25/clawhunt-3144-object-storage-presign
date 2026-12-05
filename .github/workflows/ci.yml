@@ -1,0 +1,89 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  pytest-minio:
+    name: pytest against a real MinIO container
+    runs-on: ubuntu-latest
+    env:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+      OSS_ENDPOINT: http://127.0.0.1:9000
+      OSS_BUCKET: member-space-test
+      OSS_REGION: us-east-1
+      OSS_ACCESS_KEY_ID: minioadmin
+      OSS_ACCESS_KEY_SECRET: minioadmin
+      OSS_FORCE_PATH_STYLE: "true"
+      S3_TEST_ENDPOINT: http://127.0.0.1:9000
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Validate the test compose file
+        run: docker compose -f docker-compose.test.yml config --quiet
+
+      - name: Start MinIO (docker-compose.test.yml)
+        run: docker compose -f docker-compose.test.yml up -d minio
+
+      - name: Wait for the MinIO health endpoint
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl -fsS "$OSS_ENDPOINT/minio/health/live" >/dev/null 2>&1; then
+              echo "minio is ready after ${attempt} attempt(s)"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "minio did not become ready"
+          docker compose -f docker-compose.test.yml logs minio
+          exit 1
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-test.txt
+
+      - name: Show the server we are testing
+        run: |
+          curl -sS -I "$OSS_ENDPOINT/minio/health/live" | head -n 3
+          docker compose -f docker-compose.test.yml ps
+
+      - name: pytest (real MinIO, expiry + content-type + size enforcement)
+        run: |
+          set -o pipefail
+          python -m pytest -p no:cacheprovider 2>&1 | tee evidence/pytest-minio.txt
+
+      - name: Log hygiene - no signature material in the test log
+        run: |
+          if grep -n -e "X-Amz-Signature" -e "Signature=" evidence/pytest-minio.txt; then
+            echo "::error::signature material leaked into the test log"
+            exit 1
+          fi
+          if grep -n "Signature" evidence/pytest-minio.txt; then
+            echo "::error::the word Signature appears in the test log"
+            exit 1
+          fi
+          echo "log scan clean: no Signature / X-Amz-Signature field"
+
+      - name: Container logs on failure
+        if: failure()
+        run: docker compose -f docker-compose.test.yml logs --no-color minio
+
+      - name: Stop MinIO
+        if: always()
+        run: docker compose -f docker-compose.test.yml down -v
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pytest-minio-output
+          path: evidence/pytest-minio.txt
+          if-no-files-found: warn
