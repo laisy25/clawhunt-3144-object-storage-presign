@@ -14,7 +14,6 @@ they actually prove something.
 
 from __future__ import annotations
 
-import datetime
 import logging
 import os
 import shutil
@@ -28,10 +27,7 @@ from typing import Iterator
 import boto3
 import pytest
 import requests
-from botocore.auth import SigV4QueryAuth
-from botocore.awsrequest import AWSRequest
 from botocore.config import Config
-from botocore.credentials import Credentials
 from botocore.exceptions import ClientError
 
 TEST_BUCKET = "member-space-test"
@@ -106,30 +102,7 @@ def is_real_minio(endpoint: str) -> bool:
     return response.status_code == 200
 
 
-def signed_url_backdated(
-    endpoint: str,
-    bucket: str,
-    key: str,
-    *,
-    age_seconds: int,
-    expires: int,
-    credentials: Credentials,
-) -> str:
-    """Build a *cryptographically valid but already expired* presigned GET URL.
 
-    Signing with ``X-Amz-Date`` in the past is exactly what a client that cached
-    a link 10 minutes ago would have produced, so the storage server can be asked
-    to enforce the window instead of the test sleeping for a minute.
-    """
-
-    url = endpoint.rstrip("/") + "/" + bucket + "/" + key
-    request = AWSRequest(method="GET", url=url)
-    auth = SigV4QueryAuth(credentials, "s3", TEST_REGION, expires=expires)
-    timestamp = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(seconds=age_seconds)
-    request.context["timestamp"] = timestamp.strftime("%Y%m%dT%H%M%SZ")
-    auth._timestamp = request.context["timestamp"]
-    auth.add_auth(request)
-    return request.url
 
 
 @pytest.fixture(scope="session")
