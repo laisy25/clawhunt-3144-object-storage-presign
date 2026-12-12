@@ -4,10 +4,10 @@ Everything below was produced by GitHub Actions on a stock `ubuntu-latest` runne
 not by a local mock:
 
 - workflow: `.github/workflows/ci.yml` (job "pytest against a real MinIO container")
-- final run (after the log field tightening): https://github.com/laisy25/clawhunt-3144-object-storage-presign/actions/runs/47581662246 — `success`, 1m45s, `162 passed, 1 warning in 65.69s`
-- earlier run of the same test code: https://github.com/laisy25/clawhunt-3144-object-storage-presign/actions/runs/47580463945 — `success`, 1m48s
-- commit under test: `fix(logging): keep the log contract at bucket/key/expires for both directions` (branch `main`)
-- conclusion: **success**, job wall time 1m45s
+- final run (after the log field tightening): https://github.com/laisy25/clawhunt-3144-object-storage-presign/actions/runs/48998621850 — `success`, `162 passed, 1 warning in 65.71s`
+- earlier run of the same test code: https://github.com/laisy25/clawhunt-3144-object-storage-presign/actions/runs/47581662246 — `success`
+- commit under test: `fix(logging): log exactly bucket/key/expires in toolkit and API` (branch `main`, `a06d17b`)
+- conclusion: **success**
 - container: `bitnamilegacy/minio:2025.7.23-debian-12-r5`, started through
   `docker compose -f docker-compose.test.yml up -d minio`, health `Up (healthy)`
 - server banner: `MinIO Object Storage Server` / `Version: DEVELOPMENT.2025-07-23T15-54-02Z (go1.24.6 linux/amd64)`
@@ -15,7 +15,7 @@ not by a local mock:
 ## pytest summary (whole suite against MinIO, no skips)
 
 ```
-================== 162 passed, 1 warning in 65.69s (0:01:05) ===================
+================== 162 passed, 1 warning in 65.71s (0:01:05) ===================
 ```
 
 The 65 s comes from `tests/test_minio_server_enforcement.py::test_expired_presigned_url_returns_403`:
