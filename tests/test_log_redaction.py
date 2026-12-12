@@ -138,6 +138,9 @@ def test_api_logs_are_free_of_signature_material(api_client, headers_a, caplog, 
     # and the log is still informative
     assert "storage.upload_url.issued" in transcript
     assert key in transcript
+    # the contract is bucket / key / expires: no extra identity fields
+    for field in (".org_id=", ".site_id=", ".user_id=", ".storage_action=", ".has_filename="):
+        assert field not in transcript, field
 
 
 def test_redaction_is_idempotent_on_repeated_install() -> None:

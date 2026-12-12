@@ -138,7 +138,6 @@ def create_upload_url(
             "bucket": upload.bucket,
             "key": upload.key,
             "expires": upload.expires_in,
-            "org_id": user.org_id,
         },
     )
     return UploadUrlResponse(**upload.as_dict())
@@ -182,7 +181,6 @@ def create_download_url(
             "bucket": link.bucket,
             "key": link.key,
             "expires": link.expires_in,
-            "org_id": user.org_id,
         },
     )
     return DownloadUrlResponse(

@@ -133,3 +133,5 @@ def test_presign_logs_do_not_contain_signature_material(settings, caplog) -> Non
     assert "storage.presign.get" in text
     assert settings.bucket in text
     assert KEY in text
+    assert "storage_action" not in text
+    assert "has_filename" not in text

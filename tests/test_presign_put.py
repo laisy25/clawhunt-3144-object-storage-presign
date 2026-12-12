@@ -102,3 +102,5 @@ def test_presign_put_logs_carry_only_bucket_key_expires(settings, caplog) -> Non
     # the log contract is exactly bucket / key / expires, nothing else
     assert "max_bytes" not in text
     assert "content_type" not in text
+    assert "storage_action" not in text
+    assert "has_filename" not in text

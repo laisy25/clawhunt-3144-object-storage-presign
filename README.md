@@ -93,8 +93,8 @@ curl 'http://127.0.0.1:8000/api/storage/download-url?key=<key>&expires=300&filen
 | 环境变量缺失或临时凭证只配一半 | 503 | `storage_not_configured` |
 | 存储服务不可达 | 502 | `storage_unavailable` |
 
-跨组织一律 403 而不是 404：对象可能真的存在，我们只是拒绝为它签名；日志里同时记录 `org_id` 与
-`key_org`，便于对齐 S2-IAM 的数据范围审计。
+跨组织一律 403 而不是 404：对象可能真的存在，我们只是拒绝为它签名；拒绝告警只记 `key`，而 key 的第一段
+就是所属 `org_id`，审计时看 key 即可对齐 S2-IAM 的数据范围，不再额外记录身份字段。
 
 ## 5. S2-IAM 对接点
 

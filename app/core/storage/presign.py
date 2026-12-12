@@ -224,7 +224,6 @@ def _log_presign(action: str, bucket: str, key: str, expires: int, **extra: obje
     logger.info(
         "storage.presign." + action,
         extra={
-            "storage_action": action,
             "bucket": bucket,
             "key": key,
             "expires": expires,
@@ -261,7 +260,7 @@ def presign_get(
         raise StorageError("could not presign the download link") from exc
 
     issued_at = now or datetime.now(timezone.utc)
-    _log_presign("get", bucket_name, key, ttl, has_filename=bool(filename))
+    _log_presign("get", bucket_name, key, ttl)
     return PresignedUrl(
         url=url,
         method="GET",
