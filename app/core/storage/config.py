@@ -15,6 +15,7 @@ Recognised variables
 ``OSS_STS_ACCESS_KEY_ID``        temporary (STS) access key, takes precedence
 ``OSS_STS_ACCESS_KEY_SECRET``    temporary secret
 ``OSS_STS_SESSION_TOKEN``        session token for the temporary credentials
+``OSS_PRESIGN_MAX_EXPIRES``      server-side ceiling for ``expires`` (60-3600, default 3600)
 ``OSS_FORCE_PATH_STYLE``         ``true`` (default) / ``false``
 ``OSS_CONNECT_TIMEOUT``          seconds, default 3
 ``OSS_READ_TIMEOUT``             seconds, default 5
@@ -22,6 +23,11 @@ Recognised variables
 The temporary credential triple wins over the long lived pair; a partial STS
 triple is an error rather than a silent fallback, because a half configured
 rotation is exactly the failure mode that produces 403s in production.
+
+``OSS_PRESIGN_MAX_EXPIRES`` is a *ceiling that can only be lowered*: the toolkit
+hard caps at 3600 seconds in code, and an operator can tighten that per
+environment (for example 120 seconds on a public gateway). It can never raise the
+ceiling above 3600, so the deployment config cannot widen the signed window.
 """
 
 from __future__ import annotations
@@ -35,6 +41,9 @@ from app.core.storage.errors import StorageConfigError
 DEFAULT_REGION = "us-east-1"
 DEFAULT_CONNECT_TIMEOUT = 3.0
 DEFAULT_READ_TIMEOUT = 5.0
+DEFAULT_PRESIGN_MAX_EXPIRES = 3600
+HARD_PRESIGN_MAX_EXPIRES = 3600
+MIN_PRESIGN_EXPIRES = 60
 
 _TRUE = {"1", "true", "yes", "on"}
 _FALSE = {"0", "false", "no", "off"}
@@ -75,6 +84,25 @@ def _parse_float(env: Mapping[str, str], name: str, default: float) -> float:
     return value
 
 
+def _parse_presign_max_expires(env: Mapping[str, str]) -> int:
+    raw = _clean(env, "OSS_PRESIGN_MAX_EXPIRES")
+    if not raw:
+        return DEFAULT_PRESIGN_MAX_EXPIRES
+    try:
+        value = int(raw, 10)
+    except ValueError as exc:
+        raise StorageConfigError("OSS_PRESIGN_MAX_EXPIRES must be an integer number of seconds") from exc
+    if value < MIN_PRESIGN_EXPIRES or value > HARD_PRESIGN_MAX_EXPIRES:
+        raise StorageConfigError(
+            "OSS_PRESIGN_MAX_EXPIRES must be between "
+            + str(MIN_PRESIGN_EXPIRES)
+            + " and "
+            + str(HARD_PRESIGN_MAX_EXPIRES)
+            + " seconds"
+        )
+    return value
+
+
 @dataclass(frozen=True)
 class StorageCredentials:
     """A resolved credential triple; fields are excluded from ``repr`` on purpose."""
@@ -103,6 +131,7 @@ class StorageSettings:
     force_path_style: bool = True
     connect_timeout: float = DEFAULT_CONNECT_TIMEOUT
     read_timeout: float = DEFAULT_READ_TIMEOUT
+    presign_max_expires: int = DEFAULT_PRESIGN_MAX_EXPIRES
 
     def as_log_fields(self) -> dict[str, object]:
         """Fields that are safe to log (endpoint/bucket/region, never the secret)."""
@@ -112,6 +141,7 @@ class StorageSettings:
             "bucket": self.bucket,
             "region": self.region,
             "force_path_style": self.force_path_style,
+            "presign_max_expires": self.presign_max_expires,
             "credentials": self.credentials.masked(),
         }
 
@@ -137,6 +167,7 @@ class StorageSettings:
             force_path_style=_parse_bool(source, "OSS_FORCE_PATH_STYLE", True),
             connect_timeout=_parse_float(source, "OSS_CONNECT_TIMEOUT", DEFAULT_CONNECT_TIMEOUT),
             read_timeout=_parse_float(source, "OSS_READ_TIMEOUT", DEFAULT_READ_TIMEOUT),
+            presign_max_expires=_parse_presign_max_expires(source),
         )
 
 

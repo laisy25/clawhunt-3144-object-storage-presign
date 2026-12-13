@@ -1,0 +1,32 @@
+# storage presign HTTP demo
+# api: http://127.0.0.1:8011
+# oss endpoint: http://127.0.0.1:8333
+# object storage: real S3 server (this host has no Docker; CI uses MinIO)
+
+GET /healthz                                 status=200 request_id=9b9c627a1ae9
+POST /api/storage/upload-url                 status=200 key=7f1c2b34-1111-4000-8000-000000000001/3c5e6f70-3333-4000-8000-000000000003/kb/sop/2026/12/bb53f165-ea7b-4db4-99d9-ff5e939230a1.pdf request_id=f07a201433f6 audit_id=3f7d321f-a393-42a4-bc9d-ee36432cbcd6
+    key            : 7f1c2b34-1111-4000-8000-000000000001/3c5e6f70-3333-4000-8000-000000000003/kb/sop/2026/12/bb53f165-ea7b-4db4-99d9-ff5e939230a1.pdf
+    expires_in     : 300  expires_at: 2026-12-13T16:05:58Z
+    must-send hdrs : {'Content-Type': 'application/pdf'}
+    put url        : http://127.0.0.1:8333/member-space-test/7f1c2b34-1111-4000-8000-000000000001/3c5e6f70-3333-4000-8000-000000000003/kb/sop/2026/12/bb53f165-ea7b-4db4-99d9-ff5e939230a1.pdf?[query redacted, 454 chars]
+PUT <signed upload url>                      status=200 bytes=41
+GET /api/storage/download-url                status=200 key=7f1c2b34-1111-4000-8000-000000000001/3c5e6f70-3333-4000-8000-000000000003/kb/sop/2026/12/bb53f165-ea7b-4db4-99d9-ff5e939230a1.pdf request_id=c5ea5266221e filename=SOP-2026.pdf
+    get url        : http://127.0.0.1:8333/member-space-test/7f1c2b34-1111-4000-8000-000000000001/3c5e6f70-3333-4000-8000-000000000003/kb/sop/2026/12/bb53f165-ea7b-4db4-99d9-ff5e939230a1.pdf?[query redacted, 557 chars]
+GET <signed download url>                    status=200 bytes=41 body_matches=True disposition=attachment; filename="SOP-2026.pdf"; fil
+
+GET download-url with another org key        status=403 code=org_scope_violation request_id=e03107b82d76
+GET download-url as the other org            status=403 code=org_scope_violation request_id=a9eda1c22e58
+POST upload-url with org_id in the body      status=422 code=validation_error request_id=ee24ee6829af
+
+GET download-url expires=59                  status=422 code=invalid_expires request_id=c296d47c73df
+GET download-url expires=3601                status=422 code=invalid_expires request_id=fb42a8d83ce1
+GET download-url expires=99999999999999999999999999 status=422 code=invalid_expires request_id=b3df7ef0f4af
+GET download-url key=../../etc/passwd        status=422 code=invalid_object_key request_id=cf7fd85d0aab
+GET download-url key=%00                     status=422 code=invalid_object_key request_id=c6ac507f3079
+GET download-url with no identity headers    status=401 code=unauthenticated request_id=7f2f8022effd
+GET /api/storage/nope                        status=404 code=not_found request_id=499a70f1fa8e
+PUT /api/storage/download-url                status=405 code=method_not_allowed request_id=2a6b86490bdc
+
+GET <expired signed url> (backdated 180s)    status=403 Code=AccessDenied Message=Request has expired
+
+# note: signed query strings were redacted above; the application never logs them either

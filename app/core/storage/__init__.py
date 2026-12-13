@@ -9,9 +9,12 @@ Public surface:
 
 from app.core.storage.config import StorageCredentials, StorageSettings
 from app.core.storage.errors import (
+    AuditWriteError,
+    InvalidBucket,
     InvalidExpiryError,
     InvalidObjectKey,
     InvalidUploadSize,
+    StorageBackendError,
     StorageConfigError,
     StorageError,
     UnsupportedContentType,
@@ -37,6 +40,7 @@ from app.core.storage.presign import (
     object_exists,
     presign_get,
     presign_put,
+    validate_bucket,
     validate_expires,
     validate_max_bytes,
 )
@@ -46,11 +50,14 @@ __all__ = [
     "MAX_EXPIRES",
     "MAX_UPLOAD_BYTES",
     "MIN_EXPIRES",
+    "AuditWriteError",
+    "InvalidBucket",
     "InvalidExpiryError",
     "InvalidObjectKey",
     "InvalidUploadSize",
     "PresignedUpload",
     "PresignedUrl",
+    "StorageBackendError",
     "StorageConfigError",
     "StorageCredentials",
     "StorageError",
@@ -67,6 +74,7 @@ __all__ = [
     "presign_get",
     "presign_put",
     "split_key",
+    "validate_bucket",
     "validate_expires",
     "validate_max_bytes",
     "validate_object_key",

@@ -213,9 +213,20 @@ def http() -> Iterator[requests.Session]:
 
 @pytest.fixture(scope="session")
 def minio_only(s3_endpoint: str) -> str:
-    if not is_real_minio(s3_endpoint):
-        pytest.skip("server-side presigned enforcement needs a real MinIO endpoint (S3_TEST_ENDPOINT)")
-    return s3_endpoint
+    """Gate the server-enforcement cases on a server that really enforces.
+
+    CI points ``S3_TEST_ENDPOINT`` at the MinIO service container from
+    ``docker-compose.test.yml``; that is the canonical target. A developer whose
+    machine has no Docker may set ``S3_TEST_ALLOW_ANY_ENDPOINT=1`` to run the same
+    cases against another real S3 implementation (the assertions are about SigV4
+    and HTTP status codes, not about MinIO specifically). A mock cannot pass them.
+    """
+
+    if is_real_minio(s3_endpoint):
+        return s3_endpoint
+    if (os.environ.get("S3_TEST_ALLOW_ANY_ENDPOINT") or "").strip() in {"1", "true", "yes"}:
+        return s3_endpoint
+    pytest.skip("server-side presigned enforcement needs a real MinIO endpoint (S3_TEST_ENDPOINT)")
 
 
 @pytest.fixture(scope="session")
@@ -227,6 +238,31 @@ def api_client(storage_env: str):
     with TestClient(app) as test_client:
         yield test_client
         app.state.storage_client = None
+
+
+@pytest.fixture(scope="session")
+def lenient_client(storage_env: str):
+    """Same app, but an unhandled exception becomes the 500 envelope instead of a raise."""
+
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    with TestClient(app, raise_server_exceptions=False) as test_client:
+        yield test_client
+
+
+@pytest.fixture(autouse=True)
+def isolate_optional_features(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep the optional pieces off unless a test opts in.
+
+    Auditing is a deployment decision (``OSS_AUDIT_DSN``); a developer shell with
+    it exported must not silently turn every unrelated test into a database test.
+    """
+
+    monkeypatch.delenv("OSS_AUDIT_DSN", raising=False)
+    monkeypatch.delenv("OSS_AUDIT_FAIL_OPEN", raising=False)
+    monkeypatch.delenv("APP_AUTH_MODE", raising=False)
 
 
 @pytest.fixture(scope="session")

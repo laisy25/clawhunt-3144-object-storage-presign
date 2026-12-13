@@ -137,6 +137,11 @@ def build_object_key(
     moment = now or datetime.now(timezone.utc)
     if not isinstance(moment, datetime):
         raise InvalidObjectKey("now must be a datetime")
+    if moment.tzinfo is None or moment.utcoffset() is None:
+        # A naive datetime is a timezone bug waiting to happen: the yyyy/mm
+        # partition would silently follow the process local zone.
+        raise InvalidObjectKey("now must be timezone-aware (UTC)")
+    moment = moment.astimezone(timezone.utc)
     year = f"{moment.year:04d}"
     month = f"{moment.month:02d}"
 

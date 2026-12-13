@@ -1,0 +1,34 @@
+# 迁移三步（本机 Python Python 3.14.0，SQLite 目标；生产为 PostgreSQL 16，改 OSS_AUDIT_DSN 即可）
+# 时间: 2026-12-13 23:59:21 +08:00
+
+$ export OSS_AUDIT_DSN=sqlite:///./var/audit.db
+$ python -m alembic upgrade head
+INFO  [alembic.runtime.migration] Context impl SQLiteImpl.
+INFO  [alembic.runtime.migration] Will assume non-transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001_storage_audit, create storage_presign_audit
+rc=0
+$ python -m alembic current
+INFO  [alembic.runtime.migration] Context impl SQLiteImpl.
+INFO  [alembic.runtime.migration] Will assume non-transactional DDL.
+0001_storage_audit (head)
+rc=0
+$ python -m alembic downgrade base
+INFO  [alembic.runtime.migration] Context impl SQLiteImpl.
+INFO  [alembic.runtime.migration] Will assume non-transactional DDL.
+INFO  [alembic.runtime.migration] Running downgrade 0001_storage_audit -> , create storage_presign_audit
+rc=0
+$ python -m alembic upgrade head
+INFO  [alembic.runtime.migration] Context impl SQLiteImpl.
+INFO  [alembic.runtime.migration] Will assume non-transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001_storage_audit, create storage_presign_audit
+rc=0
+$ python -m alembic current
+INFO  [alembic.runtime.migration] Context impl SQLiteImpl.
+INFO  [alembic.runtime.migration] Will assume non-transactional DDL.
+0001_storage_audit (head)
+rc=0
+
+# 表结构核对
+table: True
+columns: ['id', 'org_id', 'site_id', 'created_at', 'created_by', 'updated_at', 'deleted_at', 'action', 'bucket', 'object_key', 'content_type', 'max_bytes', 'expires_in', 'request_id']
+indexes: ['ix_storage_audit_object', 'ix_storage_audit_org_created', 'ix_storage_presign_audit_org_id']

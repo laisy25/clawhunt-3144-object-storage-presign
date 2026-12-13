@@ -123,9 +123,29 @@ def test_every_secret_is_read_from_the_environment() -> None:
 
 
 def test_readme_documents_every_environment_variable() -> None:
+    """AC #4: the README lists *all* of them - the check is derived from the code.
+
+    Every ``OSS_*`` / ``APP_*`` name that appears as a string literal in the
+    package must be documented in the README. A new variable cannot be added
+    without documenting it, and the list cannot rot into a hand maintained copy.
+    """
+
     readme = README.read_text(encoding="utf-8")
-    declared = re.findall(r"`(OSS_[A-Z0-9_]+)`", readme)
-    expected = {
+    declared = set(re.findall(r"`((?:OSS|APP)_[A-Z0-9_]+)`", readme))
+
+    used: set[str] = set()
+    for path in APP_ROOT.rglob("*.py"):
+        # a literal that ends with '_' is a name *prefix* in an error message, not a variable
+        used.update(
+            re.findall(r"[\"']((?:OSS|APP)_[A-Z0-9_]*[A-Z0-9])[\"']", path.read_text(encoding="utf-8"))
+        )
+
+    assert used, "no environment variable names found - the scan is broken"
+    assert used <= declared, sorted(used - declared)
+
+    # the test-only variables are documented too, so a reviewer can reproduce CI
+    assert "`S3_TEST_ENDPOINT`" in readme
+    for name in (
         "OSS_ENDPOINT",
         "OSS_BUCKET",
         "OSS_REGION",
@@ -134,8 +154,22 @@ def test_readme_documents_every_environment_variable() -> None:
         "OSS_STS_ACCESS_KEY_ID",
         "OSS_STS_ACCESS_KEY_SECRET",
         "OSS_STS_SESSION_TOKEN",
+        "OSS_PRESIGN_MAX_EXPIRES",
         "OSS_FORCE_PATH_STYLE",
         "OSS_CONNECT_TIMEOUT",
         "OSS_READ_TIMEOUT",
-    }
-    assert expected.issubset(set(declared)), expected - set(declared)
+        "OSS_AUDIT_DSN",
+        "OSS_AUDIT_FAIL_OPEN",
+        "APP_AUTH_MODE",
+    ):
+        assert name in declared, name
+
+
+def test_presign_ceiling_can_only_be_lowered() -> None:
+    """A deployment may tighten ``expires`` but can never widen it past 3600."""
+
+    assert StorageSettings.from_env(_env()).presign_max_expires == 3600
+    assert StorageSettings.from_env(_env(OSS_PRESIGN_MAX_EXPIRES="120")).presign_max_expires == 120
+    for hostile in ("0", "59", "3601", "999999", "-1", "abc", "60.5"):
+        with pytest.raises(StorageConfigError):
+            StorageSettings.from_env(_env(OSS_PRESIGN_MAX_EXPIRES=hostile))

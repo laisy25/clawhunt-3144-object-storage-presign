@@ -61,18 +61,36 @@ jobs:
           curl -sS -I "$OSS_ENDPOINT/minio/health/live" | head -n 3
           docker compose -f docker-compose.test.yml ps
 
-      - name: pytest (real MinIO, expiry + content-type + size enforcement)
+      - name: Migrations - upgrade / downgrade / upgrade (rc recorded)
         run: |
           set -o pipefail
-          python -m pytest -p no:cacheprovider 2>&1 | tee evidence/pytest-minio.txt
+          export OSS_AUDIT_DSN="sqlite:///$PWD/evidence/ci-audit.db"
+          mkdir -p evidence
+          {
+            echo "\$ alembic upgrade head"
+            python -m alembic upgrade head; echo "rc=$?"
+            echo "\$ alembic current"
+            python -m alembic current; echo "rc=$?"
+            echo "\$ alembic downgrade base"
+            python -m alembic downgrade base; echo "rc=$?"
+            echo "\$ alembic upgrade head"
+            python -m alembic upgrade head; echo "rc=$?"
+            echo "\$ alembic current"
+            python -m alembic current; echo "rc=$?"
+          } 2>&1 | tee evidence/migrations.txt
+
+      - name: pytest (real MinIO: expiry, signed content type, size ceiling)
+        run: |
+          set -o pipefail
+          python -m pytest -v -p no:cacheprovider -p no:randomly 2>&1 | tee evidence/pytest-minio-ci.txt
 
       - name: Log hygiene - no signature material in the test log
         run: |
-          if grep -n -e "X-Amz-Signature" -e "Signature=" evidence/pytest-minio.txt; then
+          if grep -n -e "X-Amz-Signature" -e "Signature=" evidence/pytest-minio-ci.txt; then
             echo "::error::signature material leaked into the test log"
             exit 1
           fi
-          if grep -n "Signature" evidence/pytest-minio.txt; then
+          if grep -n "Signature" evidence/pytest-minio-ci.txt; then
             echo "::error::the word Signature appears in the test log"
             exit 1
           fi
@@ -90,5 +108,8 @@ jobs:
         if: always()
         with:
           name: pytest-minio-output
-          path: evidence/pytest-minio.txt
+          path: |
+            evidence/pytest-minio-ci.txt
+            evidence/migrations.txt
+            evidence/minio-banner.txt
           if-no-files-found: warn

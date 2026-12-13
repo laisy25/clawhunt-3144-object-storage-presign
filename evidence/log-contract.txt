@@ -1,0 +1,20 @@
+C:\Users\36315\AppData\Local\Programs\Python\Python314\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+# storage log contract demo
+# loggers: app.core.storage (toolkit), app.api.storage (HTTP edge), app.core.audit (optional)
+# endpoint: http://127.0.0.1:8333  bucket: member-space-test
+
+INFO    app.core.storage storage.presign.get | bucket=member-space-test key=7f1c2b34-1111-4000-8000-000000000001/3c5e6f70-3333-4000-8000-000000000003/kb/sop/2026/12/f94a8128-87f2-4920-8ce3-dde09143ff35.pdf expires=300
+INFO    app.core.storage storage.presign.put | bucket=member-space-test key=7f1c2b34-1111-4000-8000-000000000001/3c5e6f70-3333-4000-8000-000000000003/kb/sop/2026/12/f94a8128-87f2-4920-8ce3-dde09143ff35.pdf expires=120
+INFO    app.core.storage storage.presign.put | bucket=member-space-test key=7f1c2b34-1111-4000-8000-000000000001/3c5e6f70-3333-4000-8000-000000000003/kb/sop/2026/12/f9428895-07f4-452a-b94f-e59fd7911de5.pdf expires=300
+INFO    app.api.storage  storage.upload_url.issued | bucket=member-space-test key=7f1c2b34-1111-4000-8000-000000000001/3c5e6f70-3333-4000-8000-000000000003/kb/sop/2026/12/f9428895-07f4-452a-b94f-e59fd7911de5.pdf expires=300 request_id=9d566366af7f44078c45d787a435459b
+INFO    httpx            HTTP Request: POST http://testserver/api/storage/upload-url "HTTP/1.1 200 OK" | 
+WARNING app.api.storage  storage.download_url.org_mismatch | key=9a3d4c56-2222-4000-8000-000000000002/3c5e6f70-3333-4000-8000-000000000003/kb/sop/2026/12/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.pdf request_id=9aa7d9e931c640d682ce16d20e82c29d
+INFO    httpx            HTTP Request: GET http://testserver/api/storage/download-url?key=9a3d4c56-2222-4000-8000-000000000002%2F3c5e6f70-3333-4000-8000-000000000003%2Fkb%2Fsop%2F2026%2F12%2Faaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.pdf "HTTP/1.1 403 Forbidden" | 
+
+# scanned the emitted records only (no source code, no response bodies)
+#   signature field-name hits : 0
+#   live secret value hits    : 0
+#   64-hex token hits         : 0
+# unexpected fields: none
+# records: 7

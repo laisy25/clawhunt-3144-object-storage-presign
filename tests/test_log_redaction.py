@@ -152,3 +152,59 @@ def test_redaction_is_idempotent_on_repeated_install() -> None:
     install_log_redaction()
     after = len([f for f in logger.filters if isinstance(f, RedactingFilter)])
     assert after == before == 1
+
+
+def test_scrubbing_keeps_the_parts_that_are_evidence() -> None:
+    """Redaction must not turn a log line into an unreadable blob."""
+
+    cleaned = scrub_text("GET " + SIGNED_URL)
+    assert "https://oss.example.internal/member-space/2026/12/x.pdf" in cleaned
+    assert "X-Amz-Expires=300" in cleaned
+    assert "deadbeefcafe" not in cleaned
+    assert "Signature" not in cleaned
+
+
+def test_filter_scrubs_a_url_that_reaches_the_logger() -> None:
+    """Second line of defence: nothing in this unit logs a URL, but if it did..."""
+
+    logger = logging.getLogger("app.core.storage")
+    handler = logging.Handler()
+    captured: list[str] = []
+    handler.emit = lambda record: captured.append(record.getMessage())  # type: ignore[method-assign]
+    handler.setLevel(logging.DEBUG)
+    logger.addHandler(handler)
+    logger.setLevel(logging.DEBUG)
+    try:
+        logger.info("accidental %s", SIGNED_URL)
+    finally:
+        logger.removeHandler(handler)
+    text = "\n".join(captured)
+    assert "accidental" in text
+    assert "deadbeefcafe" not in text
+    assert "Signature" not in text
+    assert "sessiontoken" not in text
+
+
+def _extra_fields(record: logging.LogRecord) -> dict[str, object]:
+    baseline = set(vars(logging.LogRecord("x", logging.INFO, "p", 1, "m", (), None)))
+    baseline.add("message")  # added by the formatter/caplog after the record exists
+    return {name: value for name, value in record.__dict__.items() if name not in baseline}
+
+
+@pytest.mark.parametrize("action", ["get", "put"])
+def test_presign_log_carries_exactly_bucket_key_expires(settings, caplog, action: str) -> None:
+    """AC #3's constructive half: say what *is* logged, not only what is not."""
+
+    key = build_object_key(ORG_A, SITE_A, "crm/contract", "application/pdf")
+    with caplog.at_level(logging.INFO, logger="app.core.storage"):
+        if action == "get":
+            presign_get(settings.bucket, key, expires=300, filename="contract.pdf", settings=settings)
+        else:
+            presign_put(settings.bucket, key, "application/pdf", 1024, expires=300, settings=settings)
+
+    records = [record for record in caplog.records if record.name == "app.core.storage"]
+    assert len(records) == 1
+    record = records[0]
+    assert record.getMessage() == "storage.presign." + action
+    fields = _extra_fields(record)
+    assert fields == {"bucket": settings.bucket, "key": key, "expires": 300}

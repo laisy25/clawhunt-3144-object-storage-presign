@@ -5,6 +5,7 @@ __pycache__/
 venv/
 .env
 *.log
+*.db
+var/
 .DS_Store
-.pytest_cache
-evidence/pytest-minio.txt.tmp
+evidence/pytest-minio-ci.txt.tmp

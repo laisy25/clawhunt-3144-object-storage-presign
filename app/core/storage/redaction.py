@@ -1,13 +1,16 @@
-"""Log redaction for presigned URLs.
+"""Log hygiene for signed links.
 
-A presigned URL *is* a credential: whoever holds ``X-Amz-Signature`` can read the
-object until the URL expires. So the toolkit never logs a URL, and as a second
-line of defence a logging filter scrubs signature material out of any record
-that passes through the storage logger (including tracebacks that embed a URL).
+A presigned URL *is* a credential: whoever holds its signature query parameter can
+read (or overwrite) the object until it expires. So the toolkit never logs a URL
+or a header map, and this filter is the second line of defence for the cases the
+first line cannot cover - a traceback, a third party library message, a warning
+that embeds the request line.
 
-The filter removes the whole sensitive name/value pair instead of masking the
-value, because the acceptance criterion is a plain text search over the test
-logs: the strings ``Signature`` and ``X-Amz-Signature`` must not appear at all.
+The filter removes the sensitive ``name=value`` pair as a whole - name included.
+A log line that still carries the field name next to a mask is ambiguous (a plain
+text search for the field cannot tell "we redacted it" from "it leaked"), and the
+name alone has no operational value. What must survive is everything that is
+useful evidence: the URL path, the bucket, the expiry, the status code.
 """
 
 from __future__ import annotations
@@ -17,7 +20,7 @@ import re
 from typing import Mapping, MutableMapping
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-#: Query parameters whose very presence leaks or weakens a signature.
+#: Query/header names whose *value* authenticates a request.
 SENSITIVE_QUERY_KEYS = frozenset(
     {
         "x-amz-signature",
@@ -42,14 +45,16 @@ _SENSITIVE_HEADERS = frozenset(
     }
 )
 
-# Patterns used by the log filter. Order matters: longer, more specific first.
-_SCRUB_PATTERNS = (
-    re.compile(r"X-Amz-Signature=[^&\s\"']*", re.IGNORECASE),
-    re.compile(r"X-Amz-Credential=[^&\s\"']*", re.IGNORECASE),
-    re.compile(r"X-Amz-Security-Token=[^&\s\"']*", re.IGNORECASE),
-    re.compile(r"Signature=[^&\s\"']*", re.IGNORECASE),
-    re.compile(r"Signature", re.IGNORECASE),
+# ``name=value`` pairs, for any of the sensitive names, in any case. The leading
+# delimiter is captured so that consecutive pairs keep their separators.
+_NAME_ALTERNATION = "|".join(sorted((re.escape(name) for name in SENSITIVE_QUERY_KEYS), key=len, reverse=True))
+_PAIR_PATTERN = re.compile(
+    r"([?&;\s\"']|^)(" + _NAME_ALTERNATION + r")=[^&\s\"'<>]*",
+    re.IGNORECASE,
 )
+
+#: A bare 64 hex character token is a signature or a key derived from one.
+_BARE_HEX64 = re.compile(r"\b[0-9a-f]{64}\b", re.IGNORECASE)
 
 REDACTED = "[redacted]"
 
@@ -83,13 +88,12 @@ def redact_headers(headers: Mapping[str, str] | None) -> dict[str, str]:
 
 
 def scrub_text(text: str) -> str:
-    """Remove signature material from a free-form log message."""
+    """Remove sensitive ``name=value`` pairs entirely, plus bare 64 hex tokens."""
 
     if not text:
         return text
-    for pattern in _SCRUB_PATTERNS:
-        text = pattern.sub(REDACTED, text)
-    return text
+    cleaned = _PAIR_PATTERN.sub(lambda match: match.group(1) + REDACTED, text)
+    return _BARE_HEX64.sub(REDACTED, cleaned)
 
 
 class RedactingFilter(logging.Filter):
@@ -107,7 +111,7 @@ class RedactingFilter(logging.Filter):
         return True
 
 
-def install_log_redaction(logger_names: tuple[str, ...] = ("app.core.storage", "app.api.storage")) -> None:
+def install_log_redaction(logger_names: tuple[str, ...] = ("app", "app.core.storage", "app.api.storage")) -> None:
     """Idempotently attach :class:`RedactingFilter` to the given loggers."""
 
     for name in logger_names:
