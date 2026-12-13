@@ -79,7 +79,7 @@ jobs:
             python -m alembic current; echo "rc=$?"
           } 2>&1 | tee evidence/migrations.txt
 
-      - name: pytest (real MinIO: expiry, signed content type, size ceiling)
+      - name: pytest against MinIO (expiry, signed content type, size ceiling)
         run: |
           set -o pipefail
           python -m pytest -v -p no:cacheprovider -p no:randomly 2>&1 | tee evidence/pytest-minio-ci.txt
