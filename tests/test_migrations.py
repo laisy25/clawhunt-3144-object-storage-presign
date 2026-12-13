@@ -17,16 +17,13 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from alembic import command
-from alembic.config import Config
 from sqlalchemy import create_engine, inspect, text
 
 from app.core.db import dispose_engines
 from app.core.models import Base
+from tests.alembic_support import REVISION, downgrade, make_config, upgrade, upgrade_sql
 
-ROOT = Path(__file__).resolve().parents[1]
 TABLE = "storage_presign_audit"
-REVISION = "0001_storage_audit"
 
 EXPECTED_COLUMNS = {
     "id",
@@ -47,11 +44,10 @@ EXPECTED_COLUMNS = {
 
 
 @pytest.fixture
-def alembic_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Config, str]:
+def migration_dsn(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
     dsn = "sqlite:///" + (tmp_path / "migrations.db").as_posix()
     monkeypatch.setenv("OSS_AUDIT_DSN", dsn)
-    config = Config(str(ROOT / "alembic.ini"))
-    yield config, dsn
+    yield dsn
     dispose_engines()
 
 
@@ -73,46 +69,42 @@ def _revision(dsn: str) -> str | None:
         engine.dispose()
 
 
-def test_upgrade_downgrade_upgrade_cycle(alembic_env) -> None:
-    config, dsn = alembic_env
+def test_upgrade_downgrade_upgrade_cycle(migration_dsn: str) -> None:
+    assert TABLE not in _tables(migration_dsn)
 
-    assert TABLE not in _tables(dsn)
+    upgrade(migration_dsn)  # step 1
+    assert TABLE in _tables(migration_dsn)
+    assert _revision(migration_dsn) == REVISION
 
-    command.upgrade(config, "head")  # step 1
-    assert TABLE in _tables(dsn)
-    assert _revision(dsn) == REVISION
+    downgrade(migration_dsn)  # step 2
+    assert TABLE not in _tables(migration_dsn)
 
-    command.downgrade(config, "base")  # step 2
-    assert TABLE not in _tables(dsn)
-
-    command.upgrade(config, "head")  # step 3
-    assert TABLE in _tables(dsn)
-    assert _revision(dsn) == REVISION
+    upgrade(migration_dsn)  # step 3
+    assert TABLE in _tables(migration_dsn)
+    assert _revision(migration_dsn) == REVISION
 
 
-def test_table_has_the_platform_columns_and_indexes(alembic_env) -> None:
-    config, dsn = alembic_env
-    command.upgrade(config, "head")
+def test_table_has_the_platform_columns_and_indexes(migration_dsn: str) -> None:
+    upgrade(migration_dsn)
 
-    engine = create_engine(dsn, future=True)
+    engine = create_engine(migration_dsn, future=True)
     try:
         inspector = inspect(engine)
         columns = {column["name"] for column in inspector.get_columns(TABLE)}
-        assert EXPECTED_COLUMNS <= columns
         indexes = {index["name"] for index in inspector.get_indexes(TABLE)}
     finally:
         engine.dispose()
 
+    assert EXPECTED_COLUMNS <= columns
     assert "ix_storage_audit_org_created" in indexes or any("org" in name for name in indexes)
 
 
-def test_model_and_migration_describe_the_same_table(alembic_env) -> None:
+def test_model_and_migration_describe_the_same_table(migration_dsn: str) -> None:
     """Drift guard: a column added to the model must not be missing from the revision."""
 
-    config, dsn = alembic_env
-    command.upgrade(config, "head")
+    upgrade(migration_dsn)
 
-    engine = create_engine(dsn, future=True)
+    engine = create_engine(migration_dsn, future=True)
     try:
         migrated = {column["name"] for column in inspect(engine).get_columns(TABLE)}
     finally:
@@ -122,11 +114,10 @@ def test_model_and_migration_describe_the_same_table(alembic_env) -> None:
     assert declared == migrated
 
 
-def test_expiry_check_constraint_exists_in_the_migration(alembic_env) -> None:
-    config, dsn = alembic_env
-    command.upgrade(config, "head")
+def test_expiry_check_constraint_exists_in_the_migration(migration_dsn: str) -> None:
+    upgrade(migration_dsn)
 
-    engine = create_engine(dsn, future=True)
+    engine = create_engine(migration_dsn, future=True)
     try:
         with engine.connect() as connection:
             ddl = connection.execute(
@@ -139,12 +130,11 @@ def test_expiry_check_constraint_exists_in_the_migration(alembic_env) -> None:
     assert "3600" in ddl
 
 
-def test_migration_emits_sql_for_postgresql(alembic_env, capsys) -> None:
-    """The revision must render for the production dialect, not just SQLite."""
+def test_migration_renders_sql_for_the_offline_runner(migration_dsn: str, capsys) -> None:
+    """``upgrade --sql`` is what a DBA reviews before a production run."""
 
-    config, _dsn = alembic_env
-    command.upgrade(config, "head", sql=True)
+    upgrade_sql(make_config(migration_dsn).get_main_option("sqlalchemy.url"))
+
     printed = capsys.readouterr().out
-
     assert "CREATE TABLE storage_presign_audit" in printed
     assert "expires_in" in printed

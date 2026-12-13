@@ -27,7 +27,7 @@ import pytest
 
 from app.core.storage.keys import build_object_key
 from app.core.storage.presign import MIN_EXPIRES, presign_get, presign_put
-from tests.conftest import ORG_A, SITE_A, TEST_KEY_ID, TEST_SECRET
+from tests.conftest import ORG_A, SITE_A
 from tests.sigv4_verify import presign_url, verify_presigned_url
 
 pytestmark = pytest.mark.minio
@@ -79,8 +79,8 @@ def test_backdated_but_correctly_signed_link_is_403_expired(minio_only, settings
         settings.endpoint,
         bucket,
         object_key,
-        access_key_id=TEST_KEY_ID,
-        secret_key=TEST_SECRET,
+        access_key_id=settings.credentials.access_key_id,
+        secret_key=settings.credentials.secret_access_key,
         expires=60,
     )
     control = http.get(fresh, timeout=10)
@@ -90,12 +90,12 @@ def test_backdated_but_correctly_signed_link_is_403_expired(minio_only, settings
         settings.endpoint,
         bucket,
         object_key,
-        access_key_id=TEST_KEY_ID,
-        secret_key=TEST_SECRET,
+        access_key_id=settings.credentials.access_key_id,
+        secret_key=settings.credentials.secret_access_key,
         expires=60,
         amz_date=datetime.now(timezone.utc) - timedelta(seconds=180),
     )
-    verified = verify_presigned_url(backdated, secret_key=TEST_SECRET)
+    verified = verify_presigned_url(backdated, secret_key=settings.credentials.secret_access_key)
     assert verified.valid and verified.expired
 
     response = http.get(backdated, timeout=10)
@@ -129,7 +129,7 @@ def test_presigned_put_rejects_a_different_content_type(minio_only, settings, bu
     key = build_object_key(ORG_A, SITE_A, "member/avatar", "image/png")
     upload = presign_put(bucket, key, "image/png", 4096, expires=300, settings=settings)
     # the independent verifier agrees that Content-Type is inside the signature
-    assert verify_presigned_url(upload.url, secret_key=TEST_SECRET, headers=upload.headers, method="PUT").valid
+    assert verify_presigned_url(upload.url, secret_key=settings.credentials.secret_access_key, headers=upload.headers, method="PUT").valid
 
     response = http.put(
         upload.url,

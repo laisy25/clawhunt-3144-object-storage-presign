@@ -19,7 +19,7 @@ import pytest
 
 from app.core.storage.keys import build_object_key
 from app.core.storage.presign import MAX_EXPIRES, presign_get, presign_put
-from tests.conftest import ORG, SITE, TEST_KEY_ID, TEST_SECRET
+from tests.conftest import ORG, SITE
 from tests.sigv4_verify import (
     SIGNATURE_PARAM,
     presign_url,
@@ -33,13 +33,13 @@ KEY = build_object_key(ORG, SITE, "kb/sop", "application/pdf", now=NOW)
 def test_download_link_verifies_with_the_independent_implementation(settings) -> None:
     link = presign_get(settings.bucket, KEY, expires=300, settings=settings)
 
-    result = verify_presigned_url(link.url, secret_key=TEST_SECRET)
+    result = verify_presigned_url(link.url, secret_key=settings.credentials.secret_access_key)
 
     assert result.valid, result.reason
     assert result.expires_in == 300
     assert result.signed_headers == ("host",)
     assert result.credential_scope is not None
-    assert result.credential_scope[:2] == (TEST_KEY_ID, result.amz_date.strftime("%Y%m%d"))
+    assert result.credential_scope[:2] == (settings.credentials.access_key_id, result.amz_date.strftime("%Y%m%d"))
 
 
 def test_upload_link_signs_the_content_type_it_returns(settings) -> None:
@@ -47,7 +47,7 @@ def test_upload_link_signs_the_content_type_it_returns(settings) -> None:
 
     result = verify_presigned_url(
         upload.url,
-        secret_key=TEST_SECRET,
+        secret_key=settings.credentials.secret_access_key,
         headers=upload.headers,
         method="PUT",
     )
@@ -60,7 +60,7 @@ def test_upload_link_signs_the_content_type_it_returns(settings) -> None:
 def test_upload_link_without_its_header_does_not_verify(settings) -> None:
     upload = presign_put(settings.bucket, KEY, "image/png", 4096, expires=300, settings=settings)
 
-    result = verify_presigned_url(upload.url, secret_key=TEST_SECRET, method="PUT")
+    result = verify_presigned_url(upload.url, secret_key=settings.credentials.secret_access_key, method="PUT")
 
     assert not result.valid
     assert "missing signed header" in result.reason
@@ -92,17 +92,17 @@ def test_tampering_breaks_the_signature(settings, mutation) -> None:
     link = presign_get(settings.bucket, KEY, expires=300, settings=settings)
     tampered = mutation(str(link))
 
-    assert not verify_presigned_url(tampered, secret_key=TEST_SECRET).valid
+    assert not verify_presigned_url(tampered, secret_key=settings.credentials.secret_access_key).valid
 
 
 def test_expiry_is_inside_the_signature_not_a_comment(settings) -> None:
     """Raising ``X-Amz-Expires`` by hand cannot extend the window."""
 
     link = presign_get(settings.bucket, KEY, expires=60, settings=settings)
-    assert verify_presigned_url(str(link), secret_key=TEST_SECRET).expires_in == 60
+    assert verify_presigned_url(str(link), secret_key=settings.credentials.secret_access_key).expires_in == 60
 
     forged = str(link).replace("X-Amz-Expires=60", "X-Amz-Expires=3600")
-    result = verify_presigned_url(forged, secret_key=TEST_SECRET)
+    result = verify_presigned_url(forged, secret_key=settings.credentials.secret_access_key)
     assert not result.valid
     assert "signature does not match" in result.reason
 
@@ -112,13 +112,13 @@ def test_backdated_link_has_a_valid_signature_but_is_expired(settings) -> None:
         settings.endpoint,
         settings.bucket,
         KEY,
-        access_key_id=TEST_KEY_ID,
-        secret_key=TEST_SECRET,
+        access_key_id=settings.credentials.access_key_id,
+        secret_key=settings.credentials.secret_access_key,
         expires=60,
         amz_date=datetime.now(timezone.utc) - timedelta(seconds=120),
     )
 
-    result = verify_presigned_url(backdated, secret_key=TEST_SECRET)
+    result = verify_presigned_url(backdated, secret_key=settings.credentials.secret_access_key)
 
     assert result.valid, result.reason  # the signature is perfect
     assert result.expired is True  # the window closed two minutes ago
@@ -129,12 +129,12 @@ def test_fresh_link_is_not_expired(settings) -> None:
         settings.endpoint,
         settings.bucket,
         KEY,
-        access_key_id=TEST_KEY_ID,
-        secret_key=TEST_SECRET,
+        access_key_id=settings.credentials.access_key_id,
+        secret_key=settings.credentials.secret_access_key,
         expires=300,
     )
 
-    result = verify_presigned_url(fresh, secret_key=TEST_SECRET)
+    result = verify_presigned_url(fresh, secret_key=settings.credentials.secret_access_key)
     assert result.valid and not result.expired
 
 
@@ -143,7 +143,7 @@ def test_download_link_with_a_filename_still_verifies(settings) -> None:
 
     link = presign_get(settings.bucket, KEY, expires=120, filename="会员合同 2026.pdf", settings=settings)
 
-    result = verify_presigned_url(str(link), secret_key=TEST_SECRET)
+    result = verify_presigned_url(str(link), secret_key=settings.credentials.secret_access_key)
     assert result.valid, result.reason
     assert result.expires_in == 120
 
@@ -155,12 +155,12 @@ def test_verifier_enforces_a_server_side_ceiling(settings) -> None:
         settings.endpoint,
         settings.bucket,
         KEY,
-        access_key_id=TEST_KEY_ID,
-        secret_key=TEST_SECRET,
+        access_key_id=settings.credentials.access_key_id,
+        secret_key=settings.credentials.secret_access_key,
         expires=MAX_EXPIRES * 24,
     )
 
-    result = verify_presigned_url(too_long, secret_key=TEST_SECRET)
+    result = verify_presigned_url(too_long, secret_key=settings.credentials.secret_access_key)
 
     assert not result.valid
     assert "expires above the server cap" in result.reason
@@ -170,7 +170,7 @@ def test_verifier_flags_a_malformed_timestamp(settings) -> None:
     link = presign_get(settings.bucket, KEY, expires=300, settings=settings)
     broken = str(link).replace("X-Amz-Date=", "X-Amz-Date=notadate")
 
-    result = verify_presigned_url(broken, secret_key=TEST_SECRET)
+    result = verify_presigned_url(broken, secret_key=settings.credentials.secret_access_key)
     assert not result.valid
 
 
@@ -190,10 +190,10 @@ def test_the_two_implementations_agree_on_awkward_paths(settings, key: str) -> N
         settings.endpoint,
         settings.bucket,
         key,
-        access_key_id=TEST_KEY_ID,
-        secret_key=TEST_SECRET,
+        access_key_id=settings.credentials.access_key_id,
+        secret_key=settings.credentials.secret_access_key,
         expires=300,
     )
 
-    result = verify_presigned_url(signed, secret_key=TEST_SECRET)
+    result = verify_presigned_url(signed, secret_key=settings.credentials.secret_access_key)
     assert result.valid, (key, result.reason)

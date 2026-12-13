@@ -14,30 +14,23 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
-from alembic import command
-from alembic.config import Config
 from sqlalchemy import create_engine, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.db import dispose_engines, get_sessionmaker
 from app.core.models import StoragePresignAudit
+from tests.alembic_support import upgrade
 from tests.conftest import ORG_A, SITE_A
 
-ROOT = Path(__file__).resolve().parents[1]
 UPLOAD = "/api/storage/upload-url"
-
-
-def _migrate(dsn: str) -> None:
-    config = Config(str(ROOT / "alembic.ini"))
-    command.upgrade(config, "head")
 
 
 @pytest.fixture
 def audit_dsn(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
     dsn = "sqlite:///" + (tmp_path / "audit.db").as_posix()
     monkeypatch.setenv("OSS_AUDIT_DSN", dsn)
-    _migrate(dsn)
+    upgrade(dsn)
     yield dsn
     dispose_engines()
 
