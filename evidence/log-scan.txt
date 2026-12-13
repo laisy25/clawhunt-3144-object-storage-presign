@@ -1,14 +1,15 @@
 # 签名材料文本扫描（验收标准 3）
-# 说明：本报告自身含有被搜索的字段名（“needles”一行），被扫描对象是下面列出的日志文件，
-#       不包括本文件；也就是说，除本报告的 needle 清单外，这些日志里 0 命中。
-# 工具：scripts/log_scan.py（与 CI 的日志卫生步骤同一个脚本）
-# 被测 logs: pytest-full.txt（本地全量 -v 输出）、http-demo.txt（真实 HTTP 演示）、
-#            log-contract.txt（日志字段演示）、log-transcript.txt（HTTP 一轮的日志转写）
-# 时间：2026-12-14 00:04:37 +08:00
+# 说明：本报告自身含有被搜索的字段名（"needles" 一行），被扫描对象是下面列出的日志文件，
+#       不包括本文件。除此之外，这些日志里 0 命中。
+# 工具：scripts/log_scan.py（与 CI 的 "Log hygiene" 步骤同源）
+# 被测 logs：pytest-full.txt（本地全量 -v）、pytest-minio-ci.txt（CI 真 MinIO 全量 -v）、
+#            http-demo.txt（真实 HTTP 演示）、log-contract.txt（日志字段演示）、log-transcript.txt（HTTP 一轮日志转写）
+# 时间：2026-12-14 00:16:59 +08:00
 # signature material scan
 # needles: 'Signature', 'X-Amz-Signature', 'Signature=', 'X-Amz-Credential=', 'X-Amz-Security-Token='
 # plus the live OSS_ACCESS_KEY_SECRET value (not printed)
 ## evidence\pytest-full.txt: clean  matches=0 64-hex token=0  lines=355
+## evidence\pytest-minio-ci.txt: clean  matches=0 64-hex token=0  lines=344
 ## evidence\http-demo.txt: clean  matches=0 64-hex token=0  lines=32
 ## evidence\log-contract.txt: clean  matches=0 64-hex token=0  lines=20
 ## evidence\log-transcript.txt: clean  matches=0 64-hex token=0  lines=63

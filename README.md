@@ -226,7 +226,8 @@ python -m pytest
 | `evidence/pytest-full.txt` | 本地全量 `python -m pytest -v` 输出（326 passed / 8 skipped，跳过项为需要真 MinIO 的用例，跳过原因可见） |
 | `evidence/pytest-minio-ci.txt` | GitHub Actions 上针对真 MinIO 容器的全量输出（无跳过） |
 | `evidence/minio-banner.txt` | CI 容器日志里的 MinIO 启动横幅（`MinIO Object Storage Server` + 版本） |
-| `evidence/migrations.txt` | 迁移三步的完整命令与退出码（upgrade / downgrade / upgrade，全部 rc=0） |
+| `evidence/migrations.txt` | 迁移三步的完整命令与退出码（本地；upgrade / downgrade / upgrade，全部 rc=0） |
+| `evidence/migrations-ci.txt` | 同一套迁移命令在 CI 里的原始输出（全部 rc=0） |
 | `evidence/http-demo.txt` | 起 uvicorn 后的真实 HTTP 演示：签发、PUT、GET、跨 org 403、越界 422、过期 403 |
 | `evidence/log-contract.txt` | 一次签发 + 一次越权拒绝的日志字段原样输出（只有 bucket/key/expires[/request_id]） |
 | `evidence/log-transcript.txt` | HTTP 一轮（上传/下载/越权）中 app.* logger 的全部字段转写 |

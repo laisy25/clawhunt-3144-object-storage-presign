@@ -259,7 +259,7 @@ tests/test_migrations.py::test_upgrade_downgrade_upgrade_cycle PASSED    [ 74%]
 tests/test_migrations.py::test_table_has_the_platform_columns_and_indexes PASSED [ 74%]
 tests/test_migrations.py::test_model_and_migration_describe_the_same_table PASSED [ 74%]
 tests/test_migrations.py::test_expiry_check_constraint_exists_in_the_migration PASSED [ 75%]
-tests/test_migrations.py::test_migration_emits_sql_for_postgresql PASSED [ 75%]
+tests/test_migrations.py::test_migration_renders_sql_for_the_offline_runner PASSED [ 75%]
 tests/test_minio_server_enforcement.py::test_fresh_presigned_url_still_works SKIPPED [ 75%]
 tests/test_minio_server_enforcement.py::test_expired_presigned_url_returns_403 SKIPPED [ 76%]
 tests/test_minio_server_enforcement.py::test_backdated_but_correctly_signed_link_is_403_expired SKIPPED [ 76%]
@@ -352,4 +352,4 @@ SKIPPED [1] tests\test_minio_server_enforcement.py:119: server-side presigned en
 SKIPPED [1] tests\test_minio_server_enforcement.py:128: server-side presigned enforcement needs a real MinIO endpoint (S3_TEST_ENDPOINT)
 SKIPPED [1] tests\test_minio_server_enforcement.py:143: server-side presigned enforcement needs a real MinIO endpoint (S3_TEST_ENDPOINT)
 SKIPPED [1] tests\test_minio_server_enforcement.py:152: server-side presigned enforcement needs a real MinIO endpoint (S3_TEST_ENDPOINT)
-======================= 326 passed, 8 skipped in 13.66s =======================
+======================= 326 passed, 8 skipped in 12.72s =======================
