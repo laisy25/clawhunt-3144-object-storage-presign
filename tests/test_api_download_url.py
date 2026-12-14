@@ -131,6 +131,62 @@ def test_expiry_window_is_enforced(api_client, headers_a, stored_key, expires: i
     assert _error_of(response)["code"] == "invalid_expires"
 
 
+@pytest.mark.parametrize("expires", [59, 3601, 0, -5, 86400])
+def test_out_of_range_expiry_is_refused_even_when_the_object_is_absent(
+    api_client, headers_a, expires: int
+) -> None:
+    """The expiry verdict must not depend on whether the object happens to exist.
+
+    Before the fix the endpoint probed the bucket first, so an out-of-range
+    ``expires`` on a key that does not exist answered ``404 object_not_found``
+    (and ``502 storage_unavailable`` when the backend was down) instead of the
+    documented ``422 invalid_expires``.
+    """
+
+    missing = ORG_A + "/" + SITE_A + "/kb/sop/2026/12/77777777-8888-9999-aaaa-bbbbbbbbbbbb.pdf"
+    response = api_client.get(
+        "/api/storage/download-url",
+        params={"key": missing, "expires": expires},
+        headers=headers_a,
+    )
+    assert response.status_code == 422, response.text
+    assert _error_of(response)["code"] == "invalid_expires"
+
+
+def test_invalid_request_does_not_touch_the_storage_backend(
+    api_client, headers_a, bucket, monkeypatch
+) -> None:
+    """A rejected request must not cost a HEAD: refuse first, probe second."""
+
+    from app.api import storage as storage_api
+
+    calls: list[tuple[str, str]] = []
+
+    def spy(bucket: str, key: str, **_: object) -> bool:
+        calls.append((bucket, key))
+        return True
+
+    monkeypatch.setattr(storage_api, "object_exists", spy)
+
+    missing = ORG_A + "/" + SITE_A + "/kb/sop/2026/12/88888888-9999-aaaa-bbbb-cccccccccccc.pdf"
+    refused = api_client.get(
+        "/api/storage/download-url",
+        params={"key": missing, "expires": 86400},
+        headers=headers_a,
+    )
+    assert refused.status_code == 422, refused.text
+    assert calls == [], calls
+
+    # Control: a well formed request does reach the backend exactly once.
+    allowed = api_client.get(
+        "/api/storage/download-url",
+        params={"key": missing, "expires": 120},
+        headers=headers_a,
+    )
+    assert allowed.status_code == 200, allowed.text
+    assert calls == [(bucket, missing)], calls
+
+
 def test_expiry_threshold_values_are_accepted(api_client, headers_a, stored_key) -> None:
     for expires in (60, 3600):
         response = api_client.get(

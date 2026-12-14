@@ -35,6 +35,7 @@ from app.core.storage import (
     presign_get,
     presign_put,
     validate_bucket,
+    validate_expires,
     validate_object_key,
 )
 from app.core.storage.presign import DEFAULT_EXPIRES
@@ -242,8 +243,15 @@ def create_download_url(
     if not key_belongs_to_org(validated, user.org_id):
         _forbid_foreign_key(user, validated, "download_url", request_id)
 
-    client = get_storage_client(request)
+    # Validate the whole request BEFORE the storage probe, on the same principle
+    # as the org check above: answer from what we know, then ask the backend.
+    # Probing first made an out-of-range ``expires`` answer 404 (object absent) or
+    # 502 (backend down) instead of the documented 422, and made every malformed
+    # request cost a round trip to the document store.
+    ttl = validate_expires(_effective_ttl(expires, settings), cap=settings.presign_max_expires)
     target_bucket = validate_bucket(bucket or settings.bucket)
+
+    client = get_storage_client(request)
     if not object_exists(target_bucket, validated, client=client, settings=settings):
         raise HTTPException(
             status_code=404,
@@ -253,7 +261,7 @@ def create_download_url(
     link = presign_get(
         bucket=target_bucket,
         key=validated,
-        expires=_effective_ttl(expires, settings),
+        expires=ttl,
         filename=filename,
         settings=settings,
         client=client,

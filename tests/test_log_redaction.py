@@ -2,12 +2,15 @@
 
 Acceptance criterion #3 asks for a plain text search over the test logs, so the
 last test in this file captures everything the storage toolkit logs during a
-full upload/download cycle, writes it to a file under ``evidence/`` and greps it.
+full upload/download cycle and greps it. The captured transcript is written to
+``evidence/`` only when ``OSS_WRITE_EVIDENCE=1`` is set, so an ordinary test run
+never rewrites a committed deliverable.
 """
 
 from __future__ import annotations
 
 import logging
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -22,6 +25,34 @@ from app.core.storage.redaction import (
     scrub_text,
 )
 from tests.conftest import ORG_A, ORG_B, SITE_A, TEST_SECRET
+
+#: Set to 1 to (re)generate ``evidence/log-transcript.txt``. Off by default: a test
+#: run must not rewrite a tracked deliverable, and the committed artifact is the
+#: one produced on purpose, not whenever somebody happened to run pytest.
+WRITE_EVIDENCE_ENV = "OSS_WRITE_EVIDENCE"
+
+#: ``LogRecord`` attributes that carry no evidence and make the artifact machine
+#: specific: the absolute build path, the wall clock, the process/thread identity.
+#: Keeping them would leak the builder's local directory layout and make the file
+#: differ on every run even when the log contract it proves has not changed.
+VOLATILE_RECORD_FIELDS = frozenset(
+    {
+        "msg",
+        "args",
+        "exc_info",
+        "exc_text",
+        "stack_info",
+        "pathname",
+        "created",
+        "msecs",
+        "relativeCreated",
+        "thread",
+        "process",
+    }
+)
+
+#: The upload key embeds a fresh UUID; normalise it so the artifact is stable.
+GENERATED_KEY_PLACEHOLDER = "<generated-object-key>"
 
 SIGNED_URL = (
     "https://oss.example.internal/member-space/2026/12/x.pdf"
@@ -104,7 +135,6 @@ def test_api_logs_are_free_of_signature_material(api_client, headers_a, caplog, 
     """Full HTTP cycle, then a text search over what was logged (AC #3)."""
 
     evidence_dir = Path(__file__).resolve().parents[1] / "evidence"
-    evidence_dir.mkdir(exist_ok=True)
 
     with caplog.at_level(logging.DEBUG):
         upload = api_client.post(
@@ -126,12 +156,22 @@ def test_api_logs_are_free_of_signature_material(api_client, headers_a, caplog, 
     for record in _app_records(caplog.records):
         lines.append(record.getMessage())
         for name, value in record.__dict__.items():
-            if name in {"msg", "args", "exc_info", "exc_text", "stack_info"}:
+            if name in VOLATILE_RECORD_FIELDS:
                 continue
             lines.append(f"{record.name}.{name}={value}")
     transcript = "\n".join(lines)
     assert transcript, "the HTTP layer should have logged the two issued links"
-    (evidence_dir / "log-transcript.txt").write_text(transcript + "\n", encoding="utf-8")
+
+    if (os.environ.get(WRITE_EVIDENCE_ENV) or "").strip().lower() in {"1", "true", "yes"}:
+        evidence_dir.mkdir(exist_ok=True)
+        (evidence_dir / "log-transcript.txt").write_text(
+            transcript.replace(key, GENERATED_KEY_PLACEHOLDER) + "\n", encoding="utf-8"
+        )
+    else:
+        # The shipped artifact has to be there even when we are not regenerating it.
+        assert (evidence_dir / "log-transcript.txt").is_file(), (
+            "evidence/log-transcript.txt is missing; run with " + WRITE_EVIDENCE_ENV + "=1 to regenerate it"
+        )
 
     for needle in ("Signature", "X-Amz-Signature", "X-Amz-Credential", "deadbeef", TEST_SECRET):
         assert needle not in transcript, needle

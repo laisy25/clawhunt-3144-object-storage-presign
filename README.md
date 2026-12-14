@@ -123,12 +123,18 @@ curl 'http://127.0.0.1:8000/api/storage/download-url?key=<key>&expires=300&filen
 | 环境变量缺失或 STS 只配一半 | 503 | `storage_not_configured` |
 | 审计库不可写（且未开 fail open） | 503 | `audit_unavailable` |
 | `APP_AUTH_MODE=iam` 但适配器未接 | 503 | `iam_not_wired` |
+| `APP_AUTH_MODE` 是 `stub`/`iam` 以外的值 | 503 | `auth_misconfigured` |
 | 存储服务不可达 | 502 | `storage_unavailable` |
 | 未捕获异常 | 500 | `internal_error`（不含堆栈、不回显入参） |
+| 框架自己抛的 404 / 405 / 413 / 400（路由、方法、请求体上限、无法解码的请求） | 同左 | `not_found` / `method_not_allowed` / `payload_too_large` / `bad_request` |
 
 跨组织一律 403 而不是 404：对象可能真的存在，我们只是拒绝为它签名；拒绝告警只记 `key`，而 key 的第一段
 就是所属 `org_id`，审计时看 key 即可对齐 S2-IAM 的数据范围。请求体里塞 `org_id` 不会生效（`extra="forbid"`，
 直接 422 `validation_error` 并指出 `body.org_id`）——作用域只来自依赖注入。
+
+所有入参（`key`、`bucket`、`expires`、请求体 schema）都在**访问存储服务之前**校验完：越界的 `expires`
+即便对象不存在也回 422 `invalid_expires`，不会退化成"取决于后端状态"的 404/502，畸形请求也不会白花一次
+`HEAD` 往返。`download-url` 的 404 只留给"参数全部合法、对象确实不在"这一种情况。
 
 ## 5. 对接点
 
@@ -224,14 +230,14 @@ python -m pytest
 
 | 文件 | 内容 |
 | --- | --- |
-| `evidence/pytest-full.txt` | 本地全量 `python -m pytest -v` 输出（327 passed / 8 skipped，跳过项为需要真 MinIO 的用例，跳过原因可见） |
+| `evidence/pytest-full.txt` | 本地全量 `python -m pytest -v` 输出（333 passed / 8 skipped，跳过项为需要真 MinIO 的用例，跳过原因可见） |
 | `evidence/pytest-minio-ci.txt` | GitHub Actions 上针对真 MinIO 容器的全量输出（无跳过） |
 | `evidence/minio-banner.txt` | CI 容器日志里的 MinIO 启动横幅（`MinIO Object Storage Server` + 版本） |
 | `evidence/migrations.txt` | 迁移三步的完整命令与退出码（本地；upgrade / downgrade / upgrade，全部 rc=0） |
 | `evidence/migrations-ci.txt` | 同一套迁移命令在 CI 里的原始输出（全部 rc=0） |
 | `evidence/http-demo.txt` | 起 uvicorn 后的真实 HTTP 演示：签发、PUT、GET、跨 org 403、越界 422、过期 403 |
 | `evidence/log-contract.txt` | 一次签发 + 一次越权拒绝的日志字段原样输出（只有 bucket/key/expires[/request_id]） |
-| `evidence/log-transcript.txt` | HTTP 一轮（上传/下载/越权）中 app.* logger 的全部字段转写 |
+| `evidence/log-transcript.txt` | HTTP 一轮（上传/下载/越权）中 app.* logger 的全部可审计字段转写（`pathname`/`process`/`created` 等机器相关字段已剔除，`key` 归一为占位符；`OSS_WRITE_EVIDENCE=1` 时才重写，普通 `pytest` 不会改动它） |
 | `evidence/log-scan.txt` | 对上述日志做签名材料文本扫描的结果（命中 0） |
 | `evidence/ci-minio-run.md` | CI 运行链接、容器版本、汇总行与结论 |
 
