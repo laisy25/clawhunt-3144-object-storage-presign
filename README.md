@@ -141,7 +141,8 @@ return CurrentUser(user_id=claims.sub, org_id=claims.org_id, site_id=claims.site
 ```
 
 **S2-INFRA（云环境/桶）**：需要提供 endpoint、Region、桶名与凭证轮换方式（`OSS_STS_*` 三项，建议有效期
-≤ 1 小时），并在桶侧配置 CORS（`PUT`、`GET`，允许 `Content-Type` 头）与"禁止公开读"策略。
+≤ 1 小时），并在桶侧配置 CORS（`PUT`、`GET`，允许 `Content-Type` 头）与"禁止公开读"策略。轮换不需要重启
+进程：S3 客户端按 endpoint/凭证指纹缓存，`OSS_*` 变化后的第一次请求会重建客户端（`test_rotated_credentials_are_used_by_the_next_request`）。
 **签发审计**：`OSS_AUDIT_DSN` 指向平台库，`migrations/` 里的 revision 由集成方随其他迁移一起执行；
 若相邻工单已有审计表，实现 `record_issue()` 的同名适配即可，接口层不用改。
 **上游业务**：上传成功后由业务工单回写附件表（本单不做），业务侧读取时仍应按扩展名二次校验内容。
@@ -223,7 +224,7 @@ python -m pytest
 
 | 文件 | 内容 |
 | --- | --- |
-| `evidence/pytest-full.txt` | 本地全量 `python -m pytest -v` 输出（326 passed / 8 skipped，跳过项为需要真 MinIO 的用例，跳过原因可见） |
+| `evidence/pytest-full.txt` | 本地全量 `python -m pytest -v` 输出（327 passed / 8 skipped，跳过项为需要真 MinIO 的用例，跳过原因可见） |
 | `evidence/pytest-minio-ci.txt` | GitHub Actions 上针对真 MinIO 容器的全量输出（无跳过） |
 | `evidence/minio-banner.txt` | CI 容器日志里的 MinIO 启动横幅（`MinIO Object Storage Server` + 版本） |
 | `evidence/migrations.txt` | 迁移三步的完整命令与退出码（本地；upgrade / downgrade / upgrade，全部 rc=0） |

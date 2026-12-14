@@ -71,6 +71,33 @@ def test_builds_key_from_the_authenticated_scope(api_client, headers_a) -> None:
     assert "policy" in body["post_fields"]
 
 
+def test_rotated_credentials_are_used_by_the_next_request(api_client, headers_a, monkeypatch) -> None:
+    """An STS rotation must not need a process restart.
+
+    The S3 client bakes in the credentials it signs with, so the endpoint rebuilds
+    it whenever the credential fingerprint changes; otherwise an hourly rotation
+    would keep signing with the expired token until the worker restarts.
+    """
+
+    from urllib.parse import parse_qs, urlsplit
+
+    from app.core.storage import StorageSettings
+
+    def signed_access_key(url: str) -> str:
+        return parse_qs(urlsplit(url).query)["X-Amz-Credential"][0].split("/")[0]
+
+    baseline = api_client.post("/api/storage/upload-url", json=_payload(), headers=headers_a)
+    assert baseline.status_code == 200, baseline.text
+    configured = StorageSettings.from_env().credentials.access_key_id
+    assert signed_access_key(baseline.json()["url"]) == configured
+
+    monkeypatch.setenv("OSS_ACCESS_KEY_ID", "rotated-key-id")
+    monkeypatch.setenv("OSS_ACCESS_KEY_SECRET", "rotated-secret")
+    rotated = api_client.post("/api/storage/upload-url", json=_payload(), headers=headers_a)
+    assert rotated.status_code == 200, rotated.text
+    assert signed_access_key(rotated.json()["url"]) == "rotated-key-id"
+
+
 def test_org_id_in_the_body_is_not_part_of_the_contract(api_client, headers_a) -> None:
     """A caller cannot widen its scope by typing another org id into the body."""
 

@@ -109,13 +109,44 @@ def get_settings() -> StorageSettings:
     return StorageSettings.from_env()
 
 
-def get_storage_client(request: Request) -> Any:
-    """One S3 client per app instance, created lazily on first use."""
+def _client_fingerprint(settings: StorageSettings) -> tuple[object, ...]:
+    """Everything the cached S3 client bakes in at construction time.
 
+    A boto3 client captures the endpoint, region and credentials when it is
+    created, so a deployment that swaps a short lived STS triple in the
+    environment has to be compared on exactly those values before reusing it.
+    """
+
+    credentials = settings.credentials
+    return (
+        settings.endpoint,
+        settings.region,
+        settings.force_path_style,
+        settings.connect_timeout,
+        settings.read_timeout,
+        credentials.access_key_id,
+        credentials.secret_access_key,
+        credentials.session_token,
+    )
+
+
+def get_storage_client(request: Request) -> Any:
+    """One S3 client per credential set, created lazily and rebuilt on rotation.
+
+    Caching a client for the whole process would keep signing with the credentials
+    it was born with: an hourly ``OSS_STS_*`` rotation (README section 5) would then
+    fail with ``ExpiredToken`` until the worker restarted. The cached instance is
+    therefore tied to :func:`_client_fingerprint` and replaced as soon as the
+    environment changes.
+    """
+
+    settings = get_settings()
+    fingerprint = _client_fingerprint(settings)
     client = getattr(request.app.state, "storage_client", None)
-    if client is None:
-        client = make_client(get_settings())
+    if client is None or getattr(request.app.state, "storage_client_fingerprint", None) != fingerprint:
+        client = make_client(settings)
         request.app.state.storage_client = client
+        request.app.state.storage_client_fingerprint = fingerprint
     return client
 
 
